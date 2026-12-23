@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:flex;flex-direction:column}
+canvas{flex:1;min-height:0;width:100%}
+#code{margin:0 12px calc(16px + env(safe-area-inset-bottom));background:#14151c;border-radius:12px;padding:10px 12px;font:10px/1.7 ui-monospace,Menlo,monospace;color:#c9cbe0;height:102px;overflow:hidden;white-space:pre}
+#code b{display:block;color:#777a90;font-weight:400}
+#code i{font-style:normal;color:#ff5fa2}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="code"><b><i>●</i> newyear.py — main()</b><span id="src"></span></div>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#000000');tg.setBackgroundColor('#000000')}catch(e){}}
+const WORD="Даша ",PI=Math.PI;
+// ёлка: ярусы веток, ствол, игрушки; y — высота от 0 до 1
+const pts=[],R_=Math.random,COL=['#ff4d5e','#ffd166','#5ab8ff','#ffffff'];
+const add=(x,y,z,kind,c)=>pts.push({x,y,z,kind,c,rx:R_()-.5,ry:R_()-.5,f:R_()*7});
+const radius=y=>{const t=(y-.1)/.9,q=(t*5)%1;return (1-t)*.5+.13*(1-q)*(1-t*.6)};
+for(let i=0;i<5200;i++){
+  const y=.1+.9*(1-Math.sqrt(R_())),a=R_()*2*PI,r=radius(y)*(.78+.22*R_());
+  add(r*Math.cos(a),y,r*Math.sin(a),0);
+}
+for(let i=0;i<250;i++){const a=R_()*2*PI;add(.07*Math.cos(a),R_()*.11,.07*Math.sin(a),1)}
+for(let i=0;i<46;i++){const y=.13+.75*i/46,a=i*2.4,r=radius(y)*1.04;add(r*Math.cos(a),y,r*Math.sin(a),2,COL[i%4])}
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let W,H,cell,cols,rows,start=performance.now();
+function size(){
+  const d=Math.min(devicePixelRatio||1,2);
+  W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+  cell=Math.max(4.6,Math.min(W,H)/82);cols=Math.ceil(W/cell);rows=Math.ceil(H/cell);
+}
+addEventListener('resize',size);size();
+cv.onclick=()=>start=performance.now();
+const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+
+const flakes=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*3,v:.03+Math.random()*.07,f:Math.random()*7}));
+function winter(t){
+  g.fillStyle='#fff';
+  g.textAlign='center';g.textBaseline='middle';
+  for(const q of flakes){
+    const x=q.x*W+Math.sin(t*.8+q.f)*14,y=((q.y+t*q.v)%1)*(H+20)-10;
+    g.globalAlpha=.3+q.r/6;
+    if(q.r>3){g.font=`${q.r*4}px serif`;g.fillText('❄\uFE0E',x,y)}
+    else{g.beginPath();g.arc(x,y,q.r*.8,0,2*PI);g.fill()}
+  }
+  g.globalAlpha=1;
+  g.strokeStyle='#2f6b4a';g.lineWidth=1.5;g.beginPath();
+  const n=12,gy=i=>14+Math.abs(Math.sin(i/n*PI*3))*18;
+  for(let i=0;i<=n;i++)g[i?'lineTo':'moveTo'](i*W/n,gy(i));
+  g.stroke();
+  const col=['#ff4d5e','#ffd166','#4ddc8a','#5ab8ff'];
+  for(let i=0;i<=n;i++){
+    g.fillStyle=g.shadowColor=col[i%4];
+    g.globalAlpha=.55+.45*Math.sin(t*3+i*2);g.shadowBlur=14;
+    g.beginPath();g.ellipse(i*W/n,gy(i)+6,4,6,0,0,2*PI);g.fill();
+  }
+  g.shadowBlur=0;g.globalAlpha=1;
+  g.fillStyle='#fff';g.font='italic 22px Georgia,serif';
+  g.fillText('С Новым годом, Даша',W/2,H-22);
+}
+function frame(now){
+  const T=(now-start)/1000,grow=ease((T-.3)/4);
+  const cy=Math.cos(T*.6),sy=Math.sin(T*.6),R=Math.min(W*.95,(H-100)*.82),base=H/2+R*.5;
+  const z=new Map();
+  for(const p of pts){
+    if(p.y>grow*1.05)continue;
+    const x=p.x*cy-p.z*sy,d=p.x*sy+p.z*cy;
+    const X=Math.round((W/2+x*R)/cell),Y=Math.round((base-p.y*R+d*R*.12)/cell),key=X+Y*1000,old=z.get(key);
+    const depth=d+(p.kind==2?.06:0);
+    if(!old||old.d<depth)z.set(key,{X,Y,d:depth,p,x});
+  }
+  g.clearRect(0,0,W,H);
+  g.textAlign='center';g.textBaseline='middle';
+  g.font=`700 ${cell*1.35}px ui-monospace,Menlo,monospace`;
+  for(const {X,Y,d,p,x} of z.values()){
+    const l=clamp(.55+d*.8-x*.35);
+    if(p.kind==2){
+      g.fillStyle=p.c;g.globalAlpha=.65+.35*Math.sin(T*4+p.f);
+      g.beginPath();g.arc(X*cell,Y*cell,cell*.95,0,2*PI);g.fill();
+    }else{
+      g.globalAlpha=1;
+      g.fillStyle=p.kind==1?`rgb(${90+80*l|0},${55+45*l|0},35)`:`rgb(${20+90*l*l|0},${80+170*l|0},${55+80*l|0})`;
+      g.fillText(WORD[(((X+Y*3)%WORD.length)+WORD.length)%WORD.length],X*cell,Y*cell);
+    }
+  }
+  if(grow>.95){
+    const sx=W/2,ty=base-R*1.04;
+    g.globalAlpha=1;g.fillStyle=g.shadowColor='#ffd166';g.shadowBlur=20+10*Math.sin(T*3);
+    g.beginPath();
+    for(let i=0;i<10;i++){const a=i*PI/5-PI/2,r=R*(i%2?.025:.06);g.lineTo(sx+r*Math.cos(a),ty+r*Math.sin(a))}
+    g.fill();g.shadowBlur=0;
+  }
+  g.globalAlpha=1;
+  winter(now/1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const lines=['WORD = <i>"Даша "</i>','def tree(y, angle):','    r = branches(y)','    return rotate(r, angle)','def decorate(tree):','    for toy in toys:','        toy.blink()','    tree.add(star)','def main():','    snow.start()','    decorate(tree(1.0, t))','    print(<i>"С Новым годом"</i>)'];
+let n=0;const src=document.getElementById('src');
+const tick=()=>{src.innerHTML=[0,1,2,3].map(j=>lines[(n+j)%lines.length]).join('\n');n++};
+tick();setInterval(tick,1400);
+</script></body></html>
